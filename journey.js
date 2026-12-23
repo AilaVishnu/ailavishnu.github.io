@@ -539,6 +539,7 @@
   var sec = document.querySelector('.j-ride');
   if (!sec) return;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var pin = sec.querySelector('.j-ride__pin');
   var view = sec.querySelector('.j-ride__view');
   var track = sec.querySelector('.j-ride__track');
   var svg = sec.querySelector('.j-ride__svg');
@@ -560,56 +561,109 @@
   var btns = [].slice.call(bar.children);
 
   function smooth(p) {
-    /* Catmull-Rom through the points, written as cubic Béziers */
-    var d = 'M' + p[0][0] + ',' + p[0][1];
+    /* Catmull-Rom through the points, as cubic Bézier segments [x0,y0, x1,y1, x2,y2, x3,y3] */
+    var s = [];
     for (var i = 0; i < p.length - 1; i++) {
       var a = p[i - 1] || p[i], b = p[i], c = p[i + 1], e = p[i + 2] || c;
-      d += ' C' + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + ',' + (b[1] + (c[1] - a[1]) / 6).toFixed(1) +
-           ' ' + (c[0] - (e[0] - b[0]) / 6).toFixed(1) + ',' + (c[1] - (e[1] - b[1]) / 6).toFixed(1) +
-           ' ' + c[0].toFixed(1) + ',' + c[1].toFixed(1);
+      s.push([b[0], b[1], b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6,
+              c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6, c[0], c[1]]);
     }
-    return d;
+    return s;
+  }
+  function toPath(s) {
+    function f(n) { return n.toFixed(1); }
+    return 'M' + f(s[0][0]) + ',' + f(s[0][1]) + s.map(function (q) {
+      return ' C' + f(q[2]) + ',' + f(q[3]) + ' ' + f(q[4]) + ',' + f(q[5]) + ' ' + f(q[6]) + ',' + f(q[7]);
+    }).join('');
+  }
+  /* how far the curve has bent away from stop i by the edge of its words.
+     segs[i] arrives at stop i, segs[i + 1] leaves it. */
+  function bend(segs, i, half) {
+    var x = segs[i][6], y = segs[i][7], far = 0;
+    [segs[i], segs[i + 1]].forEach(function (q) {
+      for (var n = 0; n <= 60; n++) {
+        var t = n / 60, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+        if (Math.abs(a * q[0] + b * q[2] + c * q[4] + d * q[6] - x) > half) continue;
+        far = Math.max(far, Math.abs(a * q[1] + b * q[3] + c * q[5] + d * q[7] - y));
+      }
+    });
+    return far;
   }
 
   function off() {
-    sec.classList.remove('is-ride', 'is-moving');
+    sec.classList.remove('is-ride', 'is-moving', 'is-short', 'is-tiny');
     document.body.classList.remove('j-pinned');
     sec.style.height = '';
     track.style.cssText = '';
-    items.forEach(function (li) { li.style.left = li.style.top = ''; li.classList.remove('is-above', 'is-below', 'is-reached', 'is-here'); });
+    items.forEach(function (li) {
+      ['left', 'top', '--half', '--clear'].forEach(function (k) { li.style.removeProperty(k); }); /* keep the reveal's own delay */
+      li.classList.remove('is-above', 'is-below', 'is-reached', 'is-here');
+    });
     sec.style.removeProperty('--snap-h');
     st = null;
   }
 
   function layout() {
     if (window.innerWidth < 860 || reduce.matches) { off(); return; }
+    sec.style.height = sec.offsetHeight + 'px'; /* hold the page still while measuring, or a short window (a phone on its side) jumps */
     sec.classList.add('is-ride');
     items.forEach(function (li) { li.classList.add('in'); });
+    /* judged by the pinned pane, not the window: it keeps its height when a tablet's browser bar slides away */
+    var pane = pin.clientHeight;
+    sec.classList.toggle('is-short', pane <= 780);
+    sec.classList.toggle('is-tiny', pane <= 680);
     var vw = view.clientWidth, vh = view.clientHeight;
     var gap = Math.max(340, Math.min(430, vw * 0.3));
-    var x0 = vw * READ + 40;
-    var pts = [[0, vh * 0.5]], xs = [], x = x0;
     /* photo snaps are sized from the view height so they always fit */
     sec.style.setProperty('--snap-h', Math.round(Math.max(150, Math.min(230, vh * 0.4))) + 'px');
-    items.forEach(function (li, i) {
-      if (i > 0) {
-        /* at least one gap, and never less than the previous stop is wide */
-        var prev = items[i - 1].querySelector('.j-stop');
-        x += Math.max(gap, prev.offsetWidth + 70);
+    var box = items.map(function (li) {
+      var s = li.querySelector('.j-stop');
+      return { w: s.offsetWidth, h: s.offsetHeight, photo: li.classList.contains('j-ph') };
+    });
+    /* every stop is centred on its dot: words sit inside the arch, never under the line.
+       wide words get a wider arch, so the line bends around them and not into them */
+    function arch(b) { return b.photo ? 0 : (b.w / 2 + 8) / 0.42; }
+    var xs = [], x = vw * READ + 40;
+    box.forEach(function (b, i) {
+      var a = box[i - 1];
+      if (a) x += Math.max(gap, (a.w + b.w) / 2 + 64, arch(a), arch(b));
+      xs.push(x);
+    });
+    var tw = x + vw * (1 - READ) + 40;
+    function wave(top, tall) {
+      return smooth([[0, top + tall * 0.6]].concat(
+        xs.map(function (px, i) { return [px, i % 2 ? top + tall : top]; }), [[tw, top + tall * 0.45]]));
+    }
+    /* the bend grows with the wave, so measure it once on a wave one unit tall */
+    var unit = wave(0, 1), AIR = 14, NOTE = 54, fit = null;
+    var bends = box.map(function (b, i) { return b.photo ? 0 : bend(unit, i, b.w / 2 + 8); });
+    function clear(i, tall) { return box[i].photo ? 28 : Math.round(bends[i] * tall + AIR); }
+    /* tallest wave that leaves room for every stop and every handwritten note; in a
+       tight window, the one with the most room to spare */
+    for (var tall = 240; tall >= 80; tall -= 4) {
+      var lo = NOTE, hi = vh - NOTE - tall;
+      for (var n = 0; n < box.length; n++) {
+        var need = clear(n, tall) + box[n].h + 8;
+        if (n % 2) lo = Math.max(lo, need - tall); else hi = Math.min(hi, vh - need);
       }
+      var spare = hi - lo;
+      if (spare < 0 || (fit && spare <= fit.spare)) continue;
+      fit = { tall: tall, spare: spare, top: Math.min(hi, Math.max(lo, (vh - tall) / 2)) };
+      if (spare >= 24) break;
+    }
+    if (!fit) { off(); return; } /* too short a window to ride: read it top to bottom instead */
+    items.forEach(function (li, i) {
       var up = i % 2 === 0;
-      var y = vh * (up ? 0.3 : 0.68);
       li.classList.toggle('is-below', up);
       li.classList.toggle('is-above', !up);
-      li.style.left = x + 'px';
-      li.style.top = y + 'px';
-      xs.push(x); pts.push([x, y]);
+      li.style.left = xs[i] + 'px';
+      li.style.top = (up ? fit.top : fit.top + fit.tall) + 'px';
+      li.style.setProperty('--half', Math.round(box[i].w / 2) + 'px');
+      li.style.setProperty('--clear', clear(i, fit.tall) + 'px');
     });
-    var tw = xs[xs.length - 1] + vw * (1 - READ) + 40;
-    pts.push([tw, vh * 0.48]);
     track.style.width = tw + 'px';
     svg.setAttribute('viewBox', '0 0 ' + tw + ' ' + vh);
-    var d = smooth(pts);
+    var d = toPath(wave(fit.top, fit.tall));
     ghost.setAttribute('d', d);
     ink.setAttribute('d', d);
     var len = ink.getTotalLength();

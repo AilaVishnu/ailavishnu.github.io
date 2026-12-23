@@ -2419,22 +2419,22 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .is-ride .j-line > li.is-reached::before { background: #FFFFFF; border-color: #FFFFFF; }
 .is-ride .j-line > li.is-here::before { transform: scale(1.35); box-shadow: 0 0 0 7px rgba(255,255,255,0.22); }
 .is-ride .j-stop {
-  position: absolute; left: -22px; width: 300px;
+  position: absolute; left: calc(var(--half, 150px) * -1); width: 300px; /* journey.js sets --half and --clear */
   opacity: 0.5; transition: opacity 400ms ease;
 }
 .is-ride .is-reached .j-stop { opacity: 1; }
-.is-ride .is-below .j-stop { top: 28px; }
-.is-ride .is-above .j-stop { bottom: 28px; }
+.is-ride .is-below .j-stop { top: var(--clear, 28px); }
+.is-ride .is-above .j-stop { bottom: var(--clear, 28px); }
 .is-ride .j-stop h3 { font-size: 1.4rem; }
 .is-ride .is-big .j-stop { width: 360px; }
 .is-ride .is-big .j-stop h3 { font-size: 1.9rem; }
 .is-ride .j-stop p { font-size: 14.5px; line-height: 1.55; margin-top: 6px; }
 .is-ride .j-note {
-  position: absolute; left: 14px; margin: 0; white-space: nowrap;
-  transform: rotate(-4deg); transform-origin: left center;
+  position: absolute; left: 0; margin: 0; white-space: nowrap;
+  transform: translateX(-50%) rotate(-4deg);
 }
-.is-ride .is-below .j-note { bottom: 16px; }
-.is-ride .is-above .j-note { top: 14px; transform: rotate(3deg); }
+.is-ride .is-below .j-note { bottom: 24px; }
+.is-ride .is-above .j-note { top: 22px; transform: translateX(-50%) rotate(3deg); }
 
 .is-ride .j-ride__bar {
   display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
@@ -2504,7 +2504,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 @media (min-width: 980px) { .j-cover__in { grid-template-columns: 1.05fr 1fr; min-height: calc(100vh - 190px); } }
 .j-cover__in > * { min-width: 0; }
 .j-cover__top {
-  display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: clamp(18px, 3vw, 34px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 22px 18px; margin-bottom: clamp(18px, 3vw, 34px);
   font-family: var(--font-m); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3);
 }
 .j-live { display: inline-flex; align-items: center; gap: 8px; color: var(--accent-t); }
@@ -2586,8 +2586,12 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .is-ride .j-line > li.j-ph .j-snaps { --snap-h: inherit; flex-wrap: nowrap; overflow: visible; gap: 0; padding: 0; }
 .is-ride .j-ph .j-snap + .j-snap { margin-left: -18px; }
 .is-ride .j-ph .j-snap:nth-child(2) { margin-top: 18px; }
-.is-ride .j-ph:not(.is-reached) .j-snap { opacity: 0.55; }
-.is-ride .j-ph .j-snap { transition: transform 300ms var(--ease), opacity 400ms ease; }
+.is-ride .j-ph .j-snap { transition: transform 300ms var(--ease), background-color 400ms ease; }
+.is-ride .j-ph .j-snap > *, .is-ride .j-snap--clip::before, .is-ride .j-snap--clip::after { transition: opacity 400ms ease; }
+/* photos still to come are faded, on a solid backing so the line never shows through */
+.is-ride .j-ph:not(.is-reached) .j-snap { background-color: color-mix(in srgb, #FFFFFF 55%, var(--band)); }
+.is-ride .j-ph:not(.is-reached) .j-snap > *, .is-ride .j-ph:not(.is-reached) .j-snap--clip::after { opacity: 0.55; }
+.is-ride .j-ph:not(.is-reached) .j-snap--clip::before { opacity: 0.55; animation: none; } /* the REC dot waits too */
 .is-ride .j-line > li.j-ph::before { width: 9px; height: 9px; left: -5px; top: -5px; }
 
 /* the cover polaroid is a sticker too */
@@ -2619,8 +2623,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 @media (max-width: 600px) { .j-pol-fan { justify-content: flex-start; } }
 
 /* a looping behind-the-scenes clip, framed like the photos */
-.j-snap video { display: block; width: calc(var(--snap-h, 200px) * 0.5625); height: var(--snap-h, 200px); object-fit: cover; background: #1A1A1C; }
-.j-snap--clip figcaption { max-width: calc(var(--snap-h, 200px) * 0.75); }
+.j-snap video { display: block; width: var(--snap-w); height: var(--snap-h, 200px); object-fit: cover; object-position: 50% 65%; background: #1A1A1C; }
 .j-snap--clip { position: relative; }
 .j-snap--clip::after {
   content: 'REC'; position: absolute; top: 16px; left: 16px;
@@ -2671,6 +2674,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .j-live:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -12px rgba(12,12,13,0.5); }
 .j-live:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .j-made .j-live { margin-top: 16px; }
+.j-cover__top .j-live { margin-top: 0; }
 
 a.j-snap--site { display: block; text-decoration: none; padding: 0; overflow: hidden; border-radius: 8px; background: #FFFFFF; }
 .j-site__bar { display: flex; align-items: center; gap: 5px; padding: 7px 10px; background: #EFEAE0; border-bottom: 1px solid rgba(12,12,13,0.08); }
@@ -2792,12 +2796,13 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
 .j-book__pg--photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .j-book__t { margin-top: 12px; font-family: var(--font-d); font-weight: 800; font-size: clamp(1rem, 0.9rem + 0.6vw, 1.4rem); letter-spacing: -0.02em; }
 .j-book__l { margin-top: 2px; font-family: 'Caveat', cursive; font-size: clamp(1.05rem, 0.95rem + 0.5vw, 1.4rem); color: var(--t-red-d); line-height: 1.1; }
+.j-book__pg--photo { padding-bottom: 32px; } /* the page number's own strip, clear of the caption */
 .j-book__n { position: absolute; right: 16px; bottom: 12px; font: 500 11px/1 var(--font-m); color: #9A9283; }
 .j-book__face--back .j-book__n { right: auto; left: 16px; }
 .j-book__pg--cover { background: #0C0C0D; color: #FFFFFF; justify-content: center; align-items: flex-start; padding: clamp(22px, 4vw, 48px); }
 .j-book__pg--cover::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, rgba(255,255,255,0.12), transparent); }
 .j-book__eyebrow { font-family: 'Caveat', cursive; font-size: clamp(1.2rem, 1rem + 0.8vw, 1.7rem); color: var(--t-pop); }
-.j-book__title { font-family: var(--font-d); font-weight: 900; font-size: clamp(2.2rem, 1.4rem + 4vw, 4.6rem); letter-spacing: -0.04em; line-height: 0.95; }
+.j-book__title { font-family: var(--font-d); font-weight: 900; font-size: min(clamp(2.2rem, 1.4rem + 4vw, 4.6rem), max(3.3rem, 23vh - 70px)); letter-spacing: -0.04em; line-height: 0.95; } /* the book follows the window's height, so its title does too */
 .j-book__pg--cover .j-book__title::after { content: ''; display: inline-block; width: 0.2em; height: 0.2em; background: var(--t-red-d); margin-left: 0.04em; }
 .j-book__sub { margin-top: 10px; font: 500 12px/1.4 var(--font-m); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
 .j-book__hint { position: absolute; right: 22px; bottom: 18px; font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--t-pop); }
@@ -2832,7 +2837,7 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
 .j-book { width: min(1000px, 100%); }
 .j-book__stage { height: auto; aspect-ratio: 1000 / 620; }
 @media (max-width: 699px) { .j-book__stage { aspect-ratio: auto; } }
-.j-book { width: min(1000px, 100%, calc((100vh - 230px) * 1.61)); }
+.j-book { width: min(1000px, 100%, max(540px, calc((100vh - 230px) * 1.61))); } /* never so small that the words cover the photos (a phone on its side) */
 @media (max-width: 699px) { .j-book { width: 100%; } }
 
 /* ═════════ FOOTER ═════════ */
@@ -3389,3 +3394,15 @@ html.is-night .j-bk--next i { color: #0C0C0D; }
   .j-deck__disc { outline-width: 2px; outline-offset: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .j-deck__pitch i { transition: none; } }
+
+/* ═════════ THE RIDE IN SHORT WINDOWS ═════════
+   journey.js adds .is-short (780px and under) and .is-tiny (680px and under) */
+/* wider words are shorter words: the line gets the height it needs to bend around them */
+.is-short .j-stop { width: 330px; }
+.is-short .is-big .j-stop { width: 460px; }
+/* the heading shares one line with its label */
+.is-tiny .j-ride__pin { padding-top: 80px; }
+.is-tiny .j-ride__h { align-items: center; }
+.is-tiny .j-ride__h .j-kick { flex-basis: auto; margin: 0; }
+.is-tiny .j-ride__h .h2 { font-size: 2.1rem; margin: 0; }
+.is-tiny .j-ride__bar { padding-block: 10px 12px; }
