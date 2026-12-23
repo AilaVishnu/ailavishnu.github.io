@@ -2820,7 +2820,7 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
 .j-book__eyebrow { font-family: 'Caveat', cursive; font-size: clamp(1.2rem, 1rem + 0.8vw, 1.7rem); color: var(--t-pop); }
 .j-book__title { font-family: var(--font-d); font-weight: 900; font-size: min(clamp(2.2rem, 1.4rem + 4vw, 4.6rem), max(3.3rem, 23vh - 70px)); letter-spacing: -0.04em; line-height: 0.95; } /* the book follows the window's height, so its title does too */
 /* never wider than the page, so the red dot stays beside the name */
-.j-book__pg--cover { container-type: inline-size; }
+@media screen { .j-book__pg--cover { container-type: inline-size; } } /* on screens only: in print it blanks every page */
 .j-book__pg--cover .j-book__title { white-space: nowrap; font-size: min(clamp(2.2rem, 1.4rem + 4vw, 4.6rem), max(3.3rem, 23vh - 70px), 26.4cqw); }
 .j-book__pg--cover .j-book__title::after { content: ''; display: inline-block; width: 0.2em; height: 0.2em; background: var(--t-red-d); margin-left: 0.04em; }
 .j-book__sub { margin-top: 10px; font: 500 12px/1.4 var(--font-m); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
