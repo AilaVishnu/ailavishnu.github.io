@@ -595,6 +595,7 @@
     document.body.classList.remove('j-pinned');
     sec.style.height = '';
     track.style.cssText = '';
+    view.scrollLeft = 0;
     items.forEach(function (li) {
       ['left', 'top', '--half', '--clear'].forEach(function (k) { li.style.removeProperty(k); }); /* keep the reveal's own delay */
       li.classList.remove('is-above', 'is-below', 'is-reached', 'is-here');
@@ -612,7 +613,7 @@
     var pane = pin.clientHeight;
     sec.classList.toggle('is-short', pane <= 780);
     sec.classList.toggle('is-tiny', pane <= 680);
-    var vw = view.clientWidth, vh = view.clientHeight;
+    var vw = view.clientWidth, vh = track.clientHeight;
     var gap = Math.max(340, Math.min(430, vw * 0.3));
     /* photo snaps are sized from the view height so they always fit */
     sec.style.setProperty('--snap-h', Math.round(Math.max(150, Math.min(230, vh * 0.4))) + 'px');
@@ -673,8 +674,11 @@
     ink.style.strokeDasharray = len + ' ' + len;
     var travel = tw - vw;
     sec.style.height = (window.innerHeight + travel * 0.7) + 'px'; /* 30% less scrolling than the track is long */
-    st = { vw: vw, tw: tw, travel: travel, xs: xs, len: len, map: map, sx: stops.map(function (li) { return xs[items.indexOf(li)]; }) };
+    /* the view rests scrolled this far, so the browser can push it left as well as right: see below */
+    var home = Math.floor(travel);
+    st = { vw: vw, tw: tw, travel: travel, home: home, xs: xs, len: len, map: map, sx: stops.map(function (li) { return xs[items.indexOf(li)]; }) };
     update();
+    view.scrollLeft = home;
   }
 
   function lenAt(x) {
@@ -694,7 +698,7 @@
     var dist = sec.offsetHeight - window.innerHeight;
     var p = Math.min(1, Math.max(0, -sec.getBoundingClientRect().top / (dist || 1)));
     var tx = st.tx = p * st.travel;
-    track.style.transform = 'translate3d(' + (-tx).toFixed(1) + 'px,0,0)';
+    track.style.transform = 'translate3d(' + (st.home - tx).toFixed(1) + 'px,0,0)';
     var head = tx + st.vw * READ;
     ink.style.strokeDashoffset = (st.len - lenAt(head)).toFixed(1);
     sec.classList.toggle('is-moving', p > 0.01);
@@ -722,52 +726,111 @@
   function ride(x, behavior) { slide(x - st.vw * READ + 4, behavior); }
   function go(i) {
     if (!st) { stops[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    goal = i;
     ride(st.sx[i], 'smooth');
   }
 
-  /* another window size spreads the stops differently, so remember where the reader is:
-     the last stop passed, and how far on towards the next one */
-  function spot() {
-    if (!st || !(st.tx > 0 && st.tx < st.travel)) return null;
-    var head = st.tx + st.vw * READ, i = 0;
-    while (i < st.xs.length - 1 && st.xs[i + 1] <= head + 2) i++;
-    return { i: i, on: (head - st.xs[i]) / ((st.xs[i + 1] || st.tw) - st.xs[i]), was: st.xs.join() };
+  /* Another window size spreads the stops differently, and turning a tablet swaps the ride for
+     the list. So whenever the page comes to rest, remember where the reader is (how far along the
+     journey, or else which words are at reading height), and return there after a new layout. */
+  var LINE = 0.42; /* reading height, as a share of the window */
+  var blocks = [].filter.call(document.querySelectorAll('main p, main li, main h1, main h2, main h3, main dl, .j-book__stage, .j-deck__table, .j-deck__card, .j-foot p'),
+    function (el) { return !el.closest('.j-line'); });
+  var place = null, kept = -1, goal = -1, moved = -1e4, rest = 0;
+
+  function shape() { return document.documentElement.clientWidth + (st ? st.xs.join() : 'list'); }
+  /* where every stop is, sideways or top to bottom, and where the last one ends */
+  function marks() {
+    if (st) return st.xs.concat(st.tw);
+    var r = items.map(function (li) { return li.getBoundingClientRect(); });
+    return r.map(function (q) { return q.top + q.height / 2; }).concat(r[r.length - 1].bottom);
   }
-  function stay(s) {
-    if (!s || !st || st.xs.join() === s.was) return; /* nothing moved, as when a phone's browser bar slides away */
-    ride(st.xs[s.i] + s.on * ((st.xs[s.i + 1] || st.tw) - st.xs[s.i]) - 4, 'instant');
+  function note() {
+    if (place && place.shape === shape() && Math.abs(window.scrollY - kept) < 2) return; /* not moved since the last turn: turning back ends on the very same spot */
+    place = null;
+    if (window.scrollY < 2) return;
+    var h = window.innerHeight, y = h * LINE, r = sec.getBoundingClientRect(), list = sec.querySelector('.j-line').getBoundingClientRect();
+    if (st ? st.tx > 0 && st.tx < st.travel : list.top <= y && list.bottom >= y) {
+      var m = marks(), v = st ? st.tx + st.vw * READ : y, i = 0;
+      while (i < items.length - 1 && m[i + 1] <= v + 2) i++;
+      place = { i: i, on: (v - m[i]) / (m[i + 1] - m[i]) };
+    } else if (st && r.top <= y && r.bottom >= y) { /* at rest on the first or the last view of the ride */
+      place = st.tx ? { el: sec, f: 1, y: 1, d: r.bottom - h } : { el: sec, f: 0, y: 0, d: r.top };
+    } else {
+      var best = 1e9;
+      blocks.forEach(function (el) {
+        var q = el.getBoundingClientRect();
+        if (!q.height) return;
+        var off = Math.max(q.top - y, y - q.bottom, 0) * 50 + q.height;
+        if (off >= best) return;
+        var f = Math.min(1, Math.max(0, (y - q.top) / q.height));
+        best = off; place = { el: el, f: f, y: LINE, d: q.top + f * q.height - y };
+      });
+    }
+    if (place) place.shape = shape();
+  }
+  function back(p) {
+    if (!p || p.shape === shape()) return; /* nothing moved, as when a phone's browser bar slides away */
+    if (p.el) {
+      var q = p.el.getBoundingClientRect();
+      if (q.height) window.scrollTo({ top: window.scrollY + q.top + p.f * q.height - p.y * window.innerHeight - p.d, behavior: 'instant' });
+    } else {
+      var m = marks(), v = m[p.i] + p.on * (m[p.i + 1] - m[p.i]);
+      if (st) ride(v - 4, 'instant');
+      else window.scrollTo({ top: window.scrollY + v - window.innerHeight * LINE, behavior: 'instant' });
+    }
     update();
   }
+  function settle(p) {
+    if (!p) { note(); return; }
+    back(p);
+    place = p; place.shape = shape(); kept = window.scrollY;
+  }
 
-  /* When a Tab press or a page search lands on something further along, the browser drags the
-     whole pane sideways to show it, heading and buttons included. Ride there instead. */
+  /* When a Tab press, a page search or a link to a word lands on something off to the side, the
+     browser pushes the view sideways to show it. Put the view back and ride there instead. */
   var tab = false;
   window.addEventListener('keydown', function (e) { tab = e.key === 'Tab'; });
   window.addEventListener('keyup', function () { tab = false; });
   track.addEventListener('focusin', function (e) {
     if (!st || !tab) return;
-    pin.scrollLeft = 0;
+    view.scrollLeft = st.home;
     var r = e.target.getBoundingClientRect();
     if (r.left >= 0 && r.right <= st.vw) return;
     ride(st.xs[items.indexOf(e.target.closest('.j-line > li'))], 'instant');
     update();
   });
-  pin.addEventListener('scroll', function () {
-    var dx = pin.scrollLeft;
-    if (!st || !dx) return;
-    pin.scrollLeft = 0;
+  view.addEventListener('scroll', function () {
+    if (!st) return;
+    var dx = view.scrollLeft - st.home;
+    view.scrollTop = 0;
+    if (Math.abs(dx) < 1) return;
+    view.scrollLeft = st.home;
     slide(st.tx + dx, 'instant'); /* a set place, not a step: a link to words arrives here from the top of the page */
     update();
   });
 
-  window.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-  var rt, at = null;
+  window.addEventListener('scroll', function () {
+    if (!raf) raf = requestAnimationFrame(update);
+    if (Math.abs(window.scrollY - kept) >= 2) moved = performance.now(); /* our own step back after a turn is no movement */
+    clearTimeout(rest);
+    rest = setTimeout(function () { goal = -1; note(); }, 120);
+  }, { passive: true });
+  var rt = 0, at = null;
   window.addEventListener('resize', function () {
-    at = at || spot();
+    /* still gliding to a stop? then that stop is the place. Any other movement is left to finish by itself */
+    if (!rt) at = performance.now() - moved > 120 ? place : goal < 0 ? null : { i: items.indexOf(stops[goal]), on: 0, shape: shape() };
     clearTimeout(rt);
-    rt = setTimeout(function () { layout(); stay(at); at = null; }, 150);
+    rt = setTimeout(function () { rt = 0; layout(); settle(at); at = null; }, 150);
   });
-  if (reduce.addEventListener) reduce.addEventListener('change', layout);
+  /* the reader moves on while the window is still changing: follow them, don't pull them back */
+  ['wheel', 'touchmove', 'pointerdown', 'keydown'].forEach(function (t) {
+    window.addEventListener(t, function (e) {
+      if (t === 'keydown' && !/^(Arrow|Page|Home|End|Tab| )/.test(e.key)) return;
+      at = null; goal = -1;
+    }, { passive: true });
+  });
+  if (reduce.addEventListener) reduce.addEventListener('change', function () { var p = place; layout(); settle(p); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   layout();
 })();
@@ -849,6 +912,9 @@
       l.style.zIndex = turned ? (i + 1) : (leaves.length - i);
     });
     book.classList.toggle('is-open', at > 0);
+    /* a button must not keep focus while disabled, or the arrow keys go dead */
+    if (at === 0 && document.activeElement === prev) next.focus();
+    if (at === last && document.activeElement === next) prev.focus();
     prev.disabled = at === 0;
     next.disabled = at === last;
     count.textContent = at === 0 ? 'cover' : at === last ? 'page ' + (at * 2 - 1) : 'pages ' + (at * 2 - 1) + '–' + (at * 2);
@@ -856,8 +922,14 @@
   function go(d) { at = Math.max(0, Math.min(last, at + d)); paint(); }
   prev.addEventListener('click', function () { go(-1); });
   next.addEventListener('click', function () { go(1); });
-  leaves.forEach(function (l, i) {
-    l.addEventListener('click', function () { if (window.innerWidth < 700) return; go(i < at ? -1 : 1); });
+  /* which half of the book was clicked decides the direction, so quick clicks
+     mid-turn read as "next, next" rather than flipping the same page back */
+  var stage = book.querySelector('.j-book__stage');
+  stage.addEventListener('click', function (e) {
+    if (window.innerWidth < 700 || e.target.closest('button')) return;
+    if (!e.target.closest('.j-book__leaf')) return;
+    var r = stage.getBoundingClientRect();
+    go(e.clientX >= r.left + r.width / 2 ? 1 : -1);
   });
   book.addEventListener('keydown', function (e) {
     if (e.key === 'ArrowRight') { go(1); e.preventDefault(); }
