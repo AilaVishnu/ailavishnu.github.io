@@ -2357,11 +2357,12 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 .j-rot.is-live > span::before { content: none; }
 .j-rot.is-live > span.is-on { opacity: 1; transform: none; }
 .j-rot.is-live > span.is-off { opacity: 0; transform: translateY(-70%) rotate(2deg); }
-.j-rot.is-live::after {
-  content: ''; grid-area: 1 / 1; justify-self: end; align-self: center;
-  width: 2px; height: 0.9em; background: currentColor; margin-right: -0.2em;
-  animation: j-blink 1s steps(1) infinite;
+/* the cursor: every word keeps room for it, the word that shows has it */
+.j-rot.is-live > span::after {
+  content: ''; display: inline-block; width: 2px; height: 0.9em; margin-left: 0.12em;
+  vertical-align: -0.12em; background: currentColor; visibility: hidden;
 }
+.j-rot.is-live > span.is-on::after { visibility: visible; animation: j-blink 1s steps(1) infinite; }
 @keyframes j-blink { 50% { opacity: 0; } }
 
 /* ═════════ THE JOURNEY RIDE ═════════
@@ -2737,6 +2738,14 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
 @media (min-width: 980px) { .j-stickers { height: clamp(520px, 74vh, 640px); } }
 @media (min-width: 980px) { .j-stickers { height: clamp(460px, 64vh, 560px); } }
 .j-st--wrap { max-width: 250px; }
+/* a sticker wraps before it can run off the right edge of the screen */
+@media (min-width: 980px) {
+  .j-stickers .j-st:not(.j-st--pol) {
+    width: fit-content; white-space: normal;
+    right: calc(8px - var(--gutter) - max(0px, (100vw - var(--wrap)) / 2));
+  }
+}
+@media (min-width: 980px) and (max-width: 1279px) { .j-stickers .j-st--red { max-width: 15em; } } /* two even lines, not one long and one word */
 
 /* things I've made: a bold result line under each title */
 .j-made .j-made__win {
@@ -2782,6 +2791,7 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
   transition: transform 900ms cubic-bezier(0.645, 0.045, 0.355, 1);
   cursor: pointer;
 }
+.j-book__leaf:last-child { cursor: default; } /* the last leaf stays put */
 .j-book__leaf.is-turned { transform: rotateY(-180deg); }
 .j-book__face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
 .j-book__face--front { border-radius: 0 10px 10px 0; box-shadow: 0 30px 60px -30px rgba(0,0,0,0.6); }

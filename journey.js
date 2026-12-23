@@ -712,13 +712,38 @@
     }
   }
 
-  function go(i) {
-    if (!st) { stops[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    var tx = Math.min(st.travel, Math.max(0, st.sx[i] - st.vw * READ + 4));
+  /* scroll the page until track position x is at the reading point */
+  function ride(x, behavior) {
+    var tx = Math.min(st.travel, Math.max(0, x - st.vw * READ + 4));
     var top = sec.getBoundingClientRect().top + window.scrollY;
     var dist = sec.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (tx / (st.travel || 1)) * dist, behavior: 'smooth' });
+    window.scrollTo({ top: top + (tx / (st.travel || 1)) * dist, behavior: behavior });
   }
+  function go(i) {
+    if (!st) { stops[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    ride(st.sx[i], 'smooth');
+  }
+
+  /* When a Tab press or a page search lands on something further along, the browser drags the
+     whole pane sideways to show it, heading and buttons included. Ride there instead. */
+  var tab = false;
+  window.addEventListener('keydown', function (e) { tab = e.key === 'Tab'; });
+  window.addEventListener('keyup', function () { tab = false; });
+  track.addEventListener('focusin', function (e) {
+    if (!st || !tab) return;
+    pin.scrollLeft = 0;
+    var r = e.target.getBoundingClientRect();
+    if (r.left >= 0 && r.right <= st.vw) return;
+    ride(st.xs[items.indexOf(e.target.closest('.j-line > li'))], 'instant');
+    update();
+  });
+  pin.addEventListener('scroll', function () {
+    var dx = pin.scrollLeft;
+    if (!st || !dx) return;
+    pin.scrollLeft = 0;
+    window.scrollBy({ top: dx / (st.travel || 1) * (sec.offsetHeight - window.innerHeight), behavior: 'instant' });
+    update();
+  });
 
   window.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
   var rt;
@@ -796,6 +821,7 @@
   var prev = book.querySelector('[data-dir="-1"]');
   var next = book.querySelector('[data-dir="1"]');
   var at = 0; // number of leaves turned
+  var last = leaves.length - 1; // the final leaf never turns: its back is blank
   function paint() {
     leaves.forEach(function (l, i) {
       var turned = i < at;
@@ -803,12 +829,12 @@
       // turned leaves stack on the left (last turned on top); unturned on the right (first on top)
       l.style.zIndex = turned ? (i + 1) : (leaves.length - i);
     });
-    book.classList.toggle('is-open', at > 0 && at < leaves.length);
+    book.classList.toggle('is-open', at > 0);
     prev.disabled = at === 0;
-    next.disabled = at === leaves.length;
-    count.textContent = at === 0 ? 'cover' : at === leaves.length ? 'the end' : 'pages ' + (at * 2 - 1) + '–' + (at * 2);
+    next.disabled = at === last;
+    count.textContent = at === 0 ? 'cover' : at === last ? 'page ' + (at * 2 - 1) : 'pages ' + (at * 2 - 1) + '–' + (at * 2);
   }
-  function go(d) { at = Math.max(0, Math.min(leaves.length, at + d)); paint(); }
+  function go(d) { at = Math.max(0, Math.min(last, at + d)); paint(); }
   prev.addEventListener('click', function () { go(-1); });
   next.addEventListener('click', function () { go(1); });
   leaves.forEach(function (l, i) {
