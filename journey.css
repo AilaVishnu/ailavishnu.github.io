@@ -2524,7 +2524,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-
 
 .j-board { position: relative; }
 .j-board__hint { font-family: 'Caveat', cursive; font-size: 1.4rem; color: var(--ink-3); transform: rotate(-2deg); margin-bottom: 8px; }
-.j-stickers { display: flex; flex-wrap: wrap; gap: 10px; }
+.j-stickers { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
 .j-st {
   --dx: 0px; --dy: 0px;
   display: inline-block; padding: 12px 16px; border-radius: 14px;
@@ -2746,6 +2746,12 @@ a.j-snap--site:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 3px; 
   }
 }
 @media (min-width: 980px) and (max-width: 1279px) { .j-stickers .j-st--red { max-width: 15em; } } /* two even lines, not one long and one word */
+/* upright tablets and phones on their side: the stickers stand beside the photo, staggered as on a laptop */
+@media (min-width: 620px) and (max-width: 979px) {
+  .j-stickers { display: grid; grid-template-columns: 260px 1fr; gap: 0 clamp(8px, 8vw - 42px, 24px); }
+  .j-st--pol { grid-row: 1 / span 5; }
+  .j-stickers .j-st:not(.j-st--pol) { place-self: center start; margin-left: calc(var(--x) - 55%); white-space: normal; }
+}
 
 /* things I've made: a bold result line under each title */
 .j-made .j-made__win {
