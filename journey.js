@@ -693,7 +693,7 @@
     if (!st) return;
     var dist = sec.offsetHeight - window.innerHeight;
     var p = Math.min(1, Math.max(0, -sec.getBoundingClientRect().top / (dist || 1)));
-    var tx = p * st.travel;
+    var tx = st.tx = p * st.travel;
     track.style.transform = 'translate3d(' + (-tx).toFixed(1) + 'px,0,0)';
     var head = tx + st.vw * READ;
     ink.style.strokeDashoffset = (st.len - lenAt(head)).toFixed(1);
@@ -712,16 +712,31 @@
     }
   }
 
-  /* scroll the page until track position x is at the reading point */
-  function ride(x, behavior) {
-    var tx = Math.min(st.travel, Math.max(0, x - st.vw * READ + 4));
+  /* scroll the page until the track has moved tx */
+  function slide(tx, behavior) {
     var top = sec.getBoundingClientRect().top + window.scrollY;
     var dist = sec.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (tx / (st.travel || 1)) * dist, behavior: behavior });
+    window.scrollTo({ top: top + Math.min(1, Math.max(0, tx / (st.travel || 1))) * dist, behavior: behavior });
   }
+  /* scroll the page until track position x is at the reading point */
+  function ride(x, behavior) { slide(x - st.vw * READ + 4, behavior); }
   function go(i) {
     if (!st) { stops[i].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     ride(st.sx[i], 'smooth');
+  }
+
+  /* another window size spreads the stops differently, so remember where the reader is:
+     the last stop passed, and how far on towards the next one */
+  function spot() {
+    if (!st || !(st.tx > 0 && st.tx < st.travel)) return null;
+    var head = st.tx + st.vw * READ, i = 0;
+    while (i < st.xs.length - 1 && st.xs[i + 1] <= head + 2) i++;
+    return { i: i, on: (head - st.xs[i]) / ((st.xs[i + 1] || st.tw) - st.xs[i]), was: st.xs.join() };
+  }
+  function stay(s) {
+    if (!s || !st || st.xs.join() === s.was) return; /* nothing moved, as when a phone's browser bar slides away */
+    ride(st.xs[s.i] + s.on * ((st.xs[s.i + 1] || st.tw) - st.xs[s.i]) - 4, 'instant');
+    update();
   }
 
   /* When a Tab press or a page search lands on something further along, the browser drags the
@@ -741,13 +756,17 @@
     var dx = pin.scrollLeft;
     if (!st || !dx) return;
     pin.scrollLeft = 0;
-    window.scrollBy({ top: dx / (st.travel || 1) * (sec.offsetHeight - window.innerHeight), behavior: 'instant' });
+    slide(st.tx + dx, 'instant'); /* a set place, not a step: a link to words arrives here from the top of the page */
     update();
   });
 
   window.addEventListener('scroll', function () { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-  var rt;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(layout, 150); });
+  var rt, at = null;
+  window.addEventListener('resize', function () {
+    at = at || spot();
+    clearTimeout(rt);
+    rt = setTimeout(function () { layout(); stay(at); at = null; }, 150);
+  });
   if (reduce.addEventListener) reduce.addEventListener('change', layout);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
   layout();
