@@ -1,0 +1,5 @@
+Phtoos/
+shots/
+.claude/
+.agents/
+serve.py
