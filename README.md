@@ -8,7 +8,7 @@ My corner of the internet — a portfolio told as a journey, not a resume.
 
 ## What's in it
 
-- A scroll-through **journey** — from typing up school papers for pocket money to co-founding [Docodile](https://docodile.app)
+- A scroll-through **journey** — from typing up school papers, my first paid job, to co-founding [Docodile](https://docodile.app)
 - A flip-the-pages **photo book** of moments along the way
 - A working **turntable music player** (plays via the YouTube IFrame API — no audio files hosted here)
 - **Night mode**, a hand-drawn design language, and a custom [404 page](https://ailavishnu.github.io/404.html)
